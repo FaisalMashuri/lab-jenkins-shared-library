@@ -1,6 +1,3 @@
-mkdir -p resources/dockerignore
-
-cat > resources/dockerignore/golang <<'EOF'
 .git
 .github
 .gitignore
@@ -25,4 +22,3 @@ tmp/
 *.log
 coverage.out
 .DS_Store
-EOF
