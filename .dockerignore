@@ -1,0 +1,28 @@
+mkdir -p resources/dockerignore
+
+cat > resources/dockerignore/golang <<'EOF'
+.git
+.github
+.gitignore
+
+.idea
+.vscode
+
+.env
+.env.*
+**/*.pem
+**/*.key
+
+Dockerfile
+Jenkinsfile
+
+docs/
+helm/
+bin/
+dist/
+tmp/
+
+*.log
+coverage.out
+.DS_Store
+EOF
