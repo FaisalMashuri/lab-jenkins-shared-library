@@ -13,6 +13,7 @@ imagePullSecrets: []
 containerPort: 8080
 
 service:
+  enabled: true
   type: ClusterIP
   port: 8080
 
@@ -24,6 +25,10 @@ env: []
 
 # Whole ConfigMaps or Secrets to load, in Kubernetes format.
 envFrom: []
+
+# Pod volumes and container mounts, in Kubernetes format (Secret, ConfigMap, emptyDir).
+volumes: []
+volumeMounts: []
 
 resources:
   requests:

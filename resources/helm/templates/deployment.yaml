@@ -1,22 +1,22 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "standard.name" . }}
+  name: {{ include "application.name" . }}
   labels:
-    {{- include "standard.labels" . | nindent 4 }}
+    {{- include "application.labels" . | nindent 4 }}
 spec:
   {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
   {{- end }}
   selector:
     matchLabels:
-      {{- include "standard.selectorLabels" . | nindent 6 }}
+      {{- include "application.selectorLabels" . | nindent 6 }}
   strategy:
     type: RollingUpdate
   template:
     metadata:
       labels:
-        {{- include "standard.labels" . | nindent 8 }}
+        {{- include "application.labels" . | nindent 8 }}
       {{- if or .Values.config .Values.podAnnotations }}
       annotations:
         {{- if .Values.config }}
@@ -27,7 +27,7 @@ spec:
         {{- end }}
       {{- end }}
     spec:
-      serviceAccountName: {{ include "standard.serviceAccountName" . }}
+      serviceAccountName: {{ include "application.serviceAccountName" . }}
       automountServiceAccountToken: {{ .Values.serviceAccount.automountToken }}
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       {{- with .Values.imagePullSecrets }}
@@ -36,9 +36,13 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- with .Values.volumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: app
-          image: {{ include "standard.image" . | quote }}
+          image: {{ include "application.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - name: http
@@ -47,7 +51,7 @@ spec:
           envFrom:
             {{- if .Values.config }}
             - configMapRef:
-                name: {{ include "standard.name" . }}-config
+                name: {{ include "application.name" . }}-config
             {{- end }}
             {{- with .Values.envFrom }}
             {{- toYaml . | nindent 12 }}
@@ -55,6 +59,10 @@ spec:
           {{- end }}
           {{- with .Values.env }}
           env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.volumeMounts }}
+          volumeMounts:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           resources:

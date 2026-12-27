@@ -5,7 +5,8 @@ class DeploymentMetadata implements Serializable {
     static void generate(
         def steps,
         Map config,
-        String digest
+        String digest,
+        String helmCommit
     ) {
 
         def deployedAt = steps.sh(
@@ -23,6 +24,9 @@ namespace=${config.namespace}
 imageTag=${config.imageTag}
 imageDigest=${digest}
 helmTag=${config.helmTag}
+helmRepository=${config.helmRepository}
+helmBranch=${config.helmBranch}
+helmCommit=${helmCommit}
 helmValuesPath=${config.helmValuesPath}
 forceDeploy=${config.forceDeploy}
 buildNumber=${steps.env.BUILD_NUMBER}

@@ -41,8 +41,6 @@ imageTag=${config.imageTag}
 dockerfile=${config.dockerfile}
 buildNumber=${steps.env.BUILD_NUMBER}
 buildUrl=${steps.env.BUILD_URL}
-helmTag=${config.helmTag}
-helmChart=oci://${config.registryUrl}/charts/${config.appName}
 """
         )
 

@@ -5,10 +5,8 @@ class HelmDeployer implements Serializable {
     static void prepare(def steps, Map config) {
 
         steps.withEnv([
-            "APP_NAME=${config.appName}",
             "REGISTRY=${config.registryUrl}",
-            "HELM_TAG=${config.helmTag}",
-            "HELM_VALUES=${config.helmValuesPath}"
+            "HELM_TAG=${config.helmTag}"
         ]) {
 
             steps.sh '''
@@ -17,15 +15,14 @@ class HelmDeployer implements Serializable {
                 mkdir -p .platform/charts
 
                 helm pull \
-                    "oci://${REGISTRY}/charts/${APP_NAME}" \
+                    "oci://${REGISTRY}/charts/application" \
                     --version "$HELM_TAG" \
                     --untar \
                     --untardir .platform/charts
 
-                test -f ".platform/charts/$APP_NAME/Chart.yaml"
-                test -f ".platform/charts/$APP_NAME/$HELM_VALUES"
+                test -f .platform/charts/application/Chart.yaml
 
-                echo "Helm chart prepared successfully"
+                echo "Centralized Helm chart prepared"
             '''
         }
     }
@@ -40,6 +37,8 @@ class HelmDeployer implements Serializable {
 
             steps.sh '''
                 set -eu
+
+                test -f "$VALUES_PATH"
 
                 helm lint "$CHART_PATH" \
                     --values "$VALUES_PATH" \
@@ -70,8 +69,6 @@ class HelmDeployer implements Serializable {
 
             steps.sh '''
                 set -eu
-
-                kubectl get namespace "$NAMESPACE"
 
                 HELM_MAJOR=$(helm version \
                     --template '{{.Version}}' | cut -d. -f1)
@@ -106,14 +103,13 @@ class HelmDeployer implements Serializable {
         String digest
     ) {
 
-        def chartPath =
-            ".platform/charts/${config.appName}"
-
         return [
             "APP_NAME=${config.appName}",
             "NAMESPACE=${config.namespace}",
-            "CHART_PATH=${chartPath}",
-            "VALUES_PATH=${chartPath}/${config.helmValuesPath}",
+
+            "CHART_PATH=.platform/charts/application",
+            "VALUES_PATH=.platform/helm-values/${config.helmValuesPath}",
+
             "IMAGE_REPOSITORY=${config.registryUrl}/apps/${config.appName}",
             "IMAGE_TAG=${config.imageTag}",
             "IMAGE_DIGEST=${digest}"

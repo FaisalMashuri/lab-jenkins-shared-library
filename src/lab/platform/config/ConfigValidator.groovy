@@ -36,12 +36,6 @@ class ConfigValidator implements Serializable {
             steps.error('Invalid image tag')
         }
 
-        // SemVer, as Helm requires. Optional for build, required for apply.
-        if (config.helmTag?.toString()?.trim() &&
-            !(config.helmTag ==~ /^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/)) {
-            steps.error('Invalid Helm tag')
-        }
-
         if (config.registryUrl != 'registry.lab.internal:5000') {
             steps.error('Unsupported registry')
         }
@@ -63,8 +57,7 @@ class ConfigValidator implements Serializable {
             'gitRepository',
             'gitBranch',
             'gitCredentialsId',
-            'dockerfile',
-            'helmPath'
+            'dockerfile'
         ])
 
         def allowedDockerfiles = [
@@ -82,10 +75,13 @@ class ConfigValidator implements Serializable {
         validateRequired(steps, config, [
             'imageTag',
             'helmTag',
+            'helmRepository',
+            'helmBranch',
+            'helmCredentialsId',
+            'helmValuesPath',
             'cluster',
             'namespace',
-            'kubeconfigCredentialsId',
-            'helmValuesPath'
+            'kubeconfigCredentialsId'
         ])
 
         if (config.namespace != config.environment) {
@@ -96,8 +92,15 @@ class ConfigValidator implements Serializable {
             steps.error('forceDeploy must be Boolean')
         }
 
-        if (!(config.helmValuesPath ==~ /^[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_-]+)*\.yaml$/)) {
-            steps.error('Invalid Helm values filename')
+        if (!(config.helmTag ==~ /^[0-9]+\.[0-9]+\.[0-9]+$/)) {
+            steps.error('Invalid Helm tag')
+        }
+
+        // Relative path inside the values repository; no segment may start with a dot.
+        if (!(config.helmValuesPath ==~
+            /^([a-zA-Z0-9_-]+(\.[a-zA-Z0-9_-]+)*\/)*[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_-]+)*\.ya?ml$/)) {
+
+            steps.error('Invalid Helm values path')
         }
 
         if (config.cluster != 'infra-lab') {
