@@ -1,0 +1,51 @@
+package lab.platform.config
+
+class ConfigValidator implements Serializable {
+
+    static void validate(def steps, Map config) {
+
+        def requiredFields = [
+            'appName',
+            'operation',
+            'environment',
+            'dockerfile'
+        ]
+
+        requiredFields.each { field ->
+            if (!config[field]?.toString()?.trim()) {
+                steps.error("Missing required parameter: ${field}")
+            }
+        }
+
+        def allowedOperations = ['build']
+
+        def allowedEnvironments = [
+            'development',
+            'staging',
+            'production'
+        ]
+
+        def allowedDockerfiles = [
+            'golang/debian/standard-1.26',
+            'golang/debian/non-kerberos-1.26'
+        ]
+
+        if (!allowedOperations.contains(config.operation)) {
+            steps.error("Unsupported operation: ${config.operation}")
+        }
+
+        if (!allowedEnvironments.contains(config.environment)) {
+            steps.error("Unsupported environment: ${config.environment}")
+        }
+
+        if (!allowedDockerfiles.contains(config.dockerfile)) {
+            steps.error("Unsupported Dockerfile: ${config.dockerfile}")
+        }
+
+        if (!(config.appName ==~ /^[a-z0-9]+(-[a-z0-9]+)*$/)) {
+            steps.error("Invalid application name: ${config.appName}")
+        }
+
+        steps.echo('Configuration validation passed')
+    }
+}

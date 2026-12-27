@@ -9,27 +9,18 @@ def call(Map config = [:]) {
             echo "Dockerfile  : ${config.dockerfile}"
         }
 
+        stage('Validate Configuration' {
+            ConfigValidator.validate(this, config)
+        })
+
         stage('Resolve Dockerfile') {
-            def dockerfilePath =
-                "dockerfiles/${config.dockerfile}/Dockerfile"
-
-            def dockerfileContent = libraryResource(dockerfilePath)
-
-            writeFile(
-                file: 'Dockerfile',
-                text: dockerfileContent
-            )
-
-            writeFile(
-                file: '.dockerignore',
-                text: libraryResource('dockerignore/golang')
-            )
-
-            echo "Dockerfile resolved: ${dockerfilePath}"
+           DockerfileResolver.resolve(this, config.dockerfile)
         }
 
         stage('Verify Build Configuration') {
-            sh '''
+           sh '''
+                set -eu
+
                 echo "===== DOCKERFILE ====="
                 cat Dockerfile
 
