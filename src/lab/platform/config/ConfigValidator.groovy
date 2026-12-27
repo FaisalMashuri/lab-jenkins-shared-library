@@ -9,8 +9,7 @@ class ConfigValidator implements Serializable {
             'operation',
             'environment',
             'registryUrl',
-            'registryCredentialsId',
-            'helmTag'
+            'registryCredentialsId'
         ]
 
         validateRequired(steps, config, commonFields)
@@ -37,7 +36,9 @@ class ConfigValidator implements Serializable {
             steps.error('Invalid image tag')
         }
 
-        if (!(config.helmTag ==~ /^[0-9]+\.[0-9]+\.[0-9]+$/)) {
+        // SemVer, as Helm requires. Optional for build, required for apply.
+        if (config.helmTag?.toString()?.trim() &&
+            !(config.helmTag ==~ /^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/)) {
             steps.error('Invalid Helm tag')
         }
 
@@ -80,6 +81,7 @@ class ConfigValidator implements Serializable {
 
         validateRequired(steps, config, [
             'imageTag',
+            'helmTag',
             'cluster',
             'namespace',
             'kubeconfigCredentialsId',
