@@ -3,13 +3,18 @@ import lab.platform.scm.GitCheckout
 import lab.platform.docker.DockerfileResolver
 import lab.platform.docker.ImageBuilder
 import lab.platform.registry.RegistryClient
+import lab.platform.registry.ImageResolver
 import lab.platform.release.ReleaseMetadata
+import lab.platform.release.DeploymentMetadata
 import lab.platform.helm.HelmPublisher
+import lab.platform.helm.HelmDeployer
+import lab.platform.policy.DeploymentPolicy
 
 def call(Map config = [:]) {
 
     config = [
         registryUrl: 'registry.lab.internal:5000',
+
         deployWindowStart: '22:00',
         deployWindowEnd: '04:00',
         deployTimezone: 'Asia/Jakarta',
@@ -22,9 +27,6 @@ def call(Map config = [:]) {
 
         timeout(time: 30, unit: 'MINUTES') {
 
-            def commit
-            def image
-
             stage('Initialize Platform') {
 
                 deleteDir()
@@ -33,65 +35,137 @@ def call(Map config = [:]) {
                 echo "Application : ${config.appName}"
                 echo "Operation   : ${config.operation}"
                 echo "Environment : ${config.environment}"
-                echo "Dockerfile  : ${config.dockerfile}"
+                echo "Image Tag   : ${config.imageTag}"
+                echo "Helm Tag    : ${config.helmTag}"
             }
 
             stage('Validate Configuration') {
-
                 ConfigValidator.validate(this, config)
-
-                image = "${config.registryUrl}/apps/${config.appName}:${config.imageTag}"
-
-                echo "Target image: ${image}"
             }
 
-            stage('Checkout Application') {
+            switch (config.operation) {
 
-                commit = GitCheckout.checkout(this, config)
+                case 'build':
+                    executeBuild(config)
+                    break
+
+                case 'apply':
+                    executeApply(config)
+                    break
+
+                default:
+                    error("Unsupported operation: ${config.operation}")
             }
-
-            stage('Resolve Dockerfile') {
-
-                DockerfileResolver.resolve(
-                    this,
-                    config.dockerfile
-                )
-            }
-
-            stage('Validate Dependencies') {
-
-                ImageBuilder.validateDependencies(this)
-            }
-
-            RegistryClient.withRegistry(this, config) {
-
-                stage('Build Image') {
-
-                    ImageBuilder.build(this, image)
-                }
-
-                stage('Push Image') {
-
-                    ImageBuilder.push(this, image)
-                }
-
-                stage('Publish Helm Chart') {
-
-                    HelmPublisher.publish(this, config)
-                }
-
-                stage('Release Metadata') {
-
-                    ReleaseMetadata.generate(
-                        this,
-                        config,
-                        commit,
-                        image
-                    )
-                }
-            }
-
-            echo 'Build completed successfully'
         }
     }
+}
+
+def executeBuild(Map config) {
+
+    def commit
+
+    def image =
+        "${config.registryUrl}/apps/${config.appName}:${config.imageTag}"
+
+    stage('Checkout Application') {
+
+        commit = GitCheckout.checkout(this, config)
+    }
+
+    stage('Resolve Dockerfile') {
+
+        DockerfileResolver.resolve(
+            this,
+            config.dockerfile
+        )
+    }
+
+    stage('Validate Dependencies') {
+
+        ImageBuilder.validateDependencies(this)
+    }
+
+    RegistryClient.withRegistry(this, config) {
+
+        stage('Build Image') {
+
+            ImageBuilder.build(this, image)
+        }
+
+        stage('Push Image') {
+
+            ImageBuilder.push(this, image)
+        }
+
+        stage('Publish Helm Chart') {
+
+            HelmPublisher.publish(this, config)
+        }
+
+        stage('Release Metadata') {
+
+            ReleaseMetadata.generate(
+                this,
+                config,
+                commit,
+                image
+            )
+        }
+    }
+
+    echo 'Build completed successfully'
+}
+
+def executeApply(Map config) {
+
+    def digest
+
+    stage('Validate Deployment Policy') {
+
+        DeploymentPolicy.validate(this, config)
+    }
+
+    RegistryClient.withRegistry(this, config) {
+
+        stage('Resolve Image') {
+
+            digest = ImageResolver.resolve(this, config)
+        }
+
+        stage('Pull Helm Chart') {
+
+            HelmDeployer.prepare(this, config)
+        }
+    }
+
+    stage('Validate Helm Release') {
+
+        HelmDeployer.validate(this, config, digest)
+    }
+
+    withCredentials([
+        file(
+            credentialsId: config.kubeconfigCredentialsId,
+            variable: 'KUBECONFIG'
+        )
+    ]) {
+
+        stage('Apply Helm Release') {
+
+            DeploymentPolicy.validate(this, config)
+
+            HelmDeployer.deploy(this, config, digest)
+        }
+    }
+
+    stage('Deployment Metadata') {
+
+        DeploymentMetadata.generate(
+            this,
+            config,
+            digest
+        )
+    }
+
+    echo 'Deployment completed successfully'
 }

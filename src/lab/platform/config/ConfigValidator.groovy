@@ -4,65 +4,119 @@ class ConfigValidator implements Serializable {
 
     static void validate(def steps, Map config) {
 
-        def requiredFields = [
+        def commonFields = [
             'appName',
             'operation',
             'environment',
-            'gitRepository',
-            'gitBranch',
-            'gitCredentialsId',
+            'registryUrl',
             'registryCredentialsId',
             'imageTag',
-            'dockerfile',
-            'helmTag',
-            'helmPath'  
+            'helmTag'
         ]
 
-        requiredFields.each { field ->
-            if (!config[field]?.toString()?.trim()) {
-                steps.error("Missing required parameter: ${field}")
-            }
+        validateRequired(steps, config, commonFields)
+
+        if (!(config.operation in ['build', 'apply'])) {
+            steps.error("Unsupported operation: ${config.operation}")
         }
 
-        def allowedOperations = ['build']
-
-        def allowedEnvironments = [
+        if (!(config.environment in [
             'development',
             'staging',
             'production'
-        ]
+        ])) {
+            steps.error("Unsupported environment: ${config.environment}")
+        }
+
+        if (!(config.appName ==~ /^[a-z0-9]+(-[a-z0-9]+)*$/)) {
+            steps.error('Invalid application name')
+        }
+
+        if (!(config.imageTag ==~ /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$/)) {
+            steps.error('Invalid image tag')
+        }
+
+        if (!(config.helmTag ==~ /^[0-9]+\.[0-9]+\.[0-9]+$/)) {
+            steps.error('Invalid Helm tag')
+        }
+
+        if (config.registryUrl != 'registry.lab.internal:5000') {
+            steps.error('Unsupported registry')
+        }
+
+        if (config.operation == 'build') {
+            validateBuild(steps, config)
+        }
+
+        if (config.operation == 'apply') {
+            validateApply(steps, config)
+        }
+
+        steps.echo('Configuration validation passed')
+    }
+
+    private static void validateBuild(def steps, Map config) {
+
+        validateRequired(steps, config, [
+            'gitRepository',
+            'gitBranch',
+            'gitCredentialsId',
+            'dockerfile',
+            'helmPath'
+        ])
 
         def allowedDockerfiles = [
             'golang/debian/standard-1.26',
             'golang/debian/non-kerberos-1.26'
         ]
 
-        if (!allowedOperations.contains(config.operation)) {
-            steps.error("Unsupported operation: ${config.operation}")
-        }
-
-        if (!allowedEnvironments.contains(config.environment)) {
-            steps.error("Unsupported environment: ${config.environment}")
-        }
-
-        if (!allowedDockerfiles.contains(config.dockerfile)) {
+        if (!(config.dockerfile in allowedDockerfiles)) {
             steps.error("Unsupported Dockerfile: ${config.dockerfile}")
         }
+    }
 
-        if (!(config.appName ==~ /^[a-z0-9]+(-[a-z0-9]+)*$/)) {
-            steps.error("Invalid application name: ${config.appName}")
+    private static void validateApply(def steps, Map config) {
+
+        validateRequired(steps, config, [
+            'cluster',
+            'namespace',
+            'kubeconfigCredentialsId',
+            'helmValuesPath'
+        ])
+
+        if (config.namespace != config.environment) {
+            steps.error('Namespace must match environment')
         }
 
-        if (!(config.imageTag ==~ /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$/)) {
-            steps.error("Invalid image tag")
+        if (!(config.forceDeploy instanceof Boolean)) {
+            steps.error('forceDeploy must be Boolean')
         }
 
-        if (!(config.helmTag ==~ /^[0-9]+\.[0-9]+\.[0-9]+$/)) {
-            steps.error(
-                "Invalid helmTag: ${config.helmTag}. Expected format: 1.0.0"
-            )
+        if (!(config.helmValuesPath ==~ /^[a-zA-Z0-9_-]+\.yaml$/)) {
+            steps.error('Invalid Helm values filename')
         }
 
-        steps.echo('Configuration validation passed')
+        if (config.cluster != 'infra-lab') {
+            steps.error('Unsupported cluster')
+        }
+
+        if (config.kubeconfigCredentialsId !=
+            "k8s-${config.environment}-kubeconfig") {
+            steps.error('Kubeconfig must match environment')
+        }
+    }
+
+    private static void validateRequired(
+        def steps,
+        Map config,
+        List fields
+    ) {
+
+        fields.each { field ->
+
+            if (!config[field]?.toString()?.trim()) {
+                steps.error("Missing required parameter: ${field}")
+            }
+        }
     }
 }
