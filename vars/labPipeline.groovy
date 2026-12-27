@@ -35,7 +35,7 @@ def call(Map config = [:]) {
                 echo "Application : ${config.appName}"
                 echo "Operation   : ${config.operation}"
                 echo "Environment : ${config.environment}"
-                echo "Image Tag   : ${config.imageTag}"
+                echo "Image Tag   : ${config.imageTag ?: '(commit hash)'}"
                 echo "Helm Tag    : ${config.helmTag}"
             }
 
@@ -63,13 +63,19 @@ def call(Map config = [:]) {
 def executeBuild(Map config) {
 
     def commit
-
-    def image =
-        "${config.registryUrl}/apps/${config.appName}:${config.imageTag}"
+    def image
 
     stage('Checkout Application') {
 
         commit = GitCheckout.checkout(this, config)
+
+        if (!config.imageTag?.toString()?.trim()) {
+            config.imageTag = commit.substring(0, 8)
+        }
+
+        image = "${config.registryUrl}/apps/${config.appName}:${config.imageTag}"
+
+        echo "Target image: ${image}"
     }
 
     stage('Resolve Dockerfile') {

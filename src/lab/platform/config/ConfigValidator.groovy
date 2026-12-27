@@ -10,7 +10,6 @@ class ConfigValidator implements Serializable {
             'environment',
             'registryUrl',
             'registryCredentialsId',
-            'imageTag',
             'helmTag'
         ]
 
@@ -32,7 +31,9 @@ class ConfigValidator implements Serializable {
             steps.error('Invalid application name')
         }
 
-        if (!(config.imageTag ==~ /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$/)) {
+        // Optional for build (defaults to the commit hash), required for apply.
+        if (config.imageTag?.toString()?.trim() &&
+            !(config.imageTag ==~ /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$/)) {
             steps.error('Invalid image tag')
         }
 
@@ -78,6 +79,7 @@ class ConfigValidator implements Serializable {
     private static void validateApply(def steps, Map config) {
 
         validateRequired(steps, config, [
+            'imageTag',
             'cluster',
             'namespace',
             'kubeconfigCredentialsId',
