@@ -2,6 +2,8 @@ def call(Map config = [:]) {
     node('docker-lab') {
 
         stage('Initialize Platform') {
+            deleteDir()
+
             echo 'Lab Delivery Platform V1'
             echo "Application : ${config.appName}"
             echo "Operation   : ${config.operation}"
@@ -9,9 +11,9 @@ def call(Map config = [:]) {
             echo "Dockerfile  : ${config.dockerfile}"
         }
 
-        stage('Validate Configuration' {
+        stage('Validate Configuration') {
             ConfigValidator.validate(this, config)
-        })
+        }
 
         stage('Resolve Dockerfile') {
            DockerfileResolver.resolve(this, config.dockerfile)
