@@ -1,3 +1,6 @@
+import lab.platform.config.ConfigValidator
+import lab.platform.docker.DockerfileResolver
+
 def call(Map config = [:]) {
     node('docker-lab') {
 
