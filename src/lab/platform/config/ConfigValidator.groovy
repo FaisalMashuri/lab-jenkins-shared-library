@@ -8,6 +8,11 @@ class ConfigValidator implements Serializable {
             'appName',
             'operation',
             'environment',
+            'gitRepository',
+            'gitBranch',
+            'gitCredentialsId',
+            'registryCredentialsId',
+            'imageTag',
             'dockerfile'
         ]
 
@@ -44,6 +49,10 @@ class ConfigValidator implements Serializable {
 
         if (!(config.appName ==~ /^[a-z0-9]+(-[a-z0-9]+)*$/)) {
             steps.error("Invalid application name: ${config.appName}")
+        }
+
+        if (!(config.imageTag ==~ /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$/)) {
+            steps.error("Invalid image tag")
         }
 
         steps.echo('Configuration validation passed')

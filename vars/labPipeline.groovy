@@ -1,40 +1,85 @@
 import lab.platform.config.ConfigValidator
+import lab.platform.scm.GitCheckout
 import lab.platform.docker.DockerfileResolver
+import lab.platform.docker.ImageBuilder
+import lab.platform.registry.RegistryClient
+import lab.platform.release.ReleaseMetadata
 
 def call(Map config = [:]) {
+
+    config = [
+        registryUrl: 'registry.lab.internal:5000'
+    ] + config
+
     node('docker-lab') {
 
-        stage('Initialize Platform') {
-            deleteDir()
+        timeout(time: 30, unit: 'MINUTES') {
 
-            echo 'Lab Delivery Platform V1'
-            echo "Application : ${config.appName}"
-            echo "Operation   : ${config.operation}"
-            echo "Environment : ${config.environment}"
-            echo "Dockerfile  : ${config.dockerfile}"
-        }
+            def commit
+            def image
 
-        stage('Validate Configuration') {
-            ConfigValidator.validate(this, config)
-        }
+            stage('Initialize Platform') {
 
-        stage('Resolve Dockerfile') {
-           DockerfileResolver.resolve(this, config.dockerfile)
-        }
+                deleteDir()
 
-        stage('Verify Build Configuration') {
-           sh '''
-                set -eu
+                echo 'Lab Delivery Platform V1'
+                echo "Application : ${config.appName}"
+                echo "Operation   : ${config.operation}"
+                echo "Environment : ${config.environment}"
+                echo "Dockerfile  : ${config.dockerfile}"
+            }
 
-                echo "===== DOCKERFILE ====="
-                cat Dockerfile
+            stage('Validate Configuration') {
 
-                echo "===== DOCKERIGNORE ====="
-                cat .dockerignore
+                ConfigValidator.validate(this, config)
 
-                echo "===== DOCKER ====="
-                docker version
-            '''
+                image = "${config.registryUrl}/apps/${config.appName}:${config.imageTag}"
+
+                echo "Target image: ${image}"
+            }
+
+            stage('Checkout Application') {
+
+                commit = GitCheckout.checkout(this, config)
+            }
+
+            stage('Resolve Dockerfile') {
+
+                DockerfileResolver.resolve(
+                    this,
+                    config.dockerfile
+                )
+            }
+
+            stage('Validate Dependencies') {
+
+                ImageBuilder.validateDependencies(this)
+            }
+
+            RegistryClient.withRegistry(this, config) {
+
+                stage('Build Image') {
+
+                    ImageBuilder.build(this, image)
+                }
+
+                stage('Push Image') {
+
+                    ImageBuilder.push(this, image)
+                }
+
+                stage('Release Metadata') {
+
+                    ReleaseMetadata.generate(
+                        this,
+                        config,
+                        commit,
+                        image
+                    )
+                }
+            }
+
+            echo 'Build completed successfully'
         }
     }
 }
