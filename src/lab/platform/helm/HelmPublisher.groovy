@@ -17,7 +17,15 @@ class HelmPublisher implements Serializable {
 
                 mkdir -p .platform/charts
 
-                helm lint "$HELM_PATH"
+                # A chart may ship only per-environment values files and no
+                # values.yaml, so lint it once with each of them.
+                for values in "$HELM_PATH"/values*.yaml; do
+                    if [ -f "$values" ]; then
+                        helm lint "$HELM_PATH" --values "$values"
+                    else
+                        helm lint "$HELM_PATH"
+                    fi
+                done
 
                 helm package "$HELM_PATH" \
                     --version "$HELM_TAG" \
