@@ -92,7 +92,7 @@ class ConfigValidator implements Serializable {
             steps.error('forceDeploy must be Boolean')
         }
 
-        if (!(config.helmValuesPath ==~ /^[a-zA-Z0-9_-]+\.yaml$/)) {
+        if (!(config.helmValuesPath ==~ /^[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_-]+)*\.yaml$/)) {
             steps.error('Invalid Helm values filename')
         }
 
