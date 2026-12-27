@@ -1,0 +1,93 @@
+# Platform defaults. An application repository overrides these with its environment values files.
+
+replicaCount: 1
+
+image:
+  repository: "" # required
+  tag: ""        # tag or digest is required; digest wins
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+containerPort: 8080
+
+service:
+  type: ClusterIP
+  port: 8080
+
+# Non-secret settings, rendered into a ConfigMap and loaded as environment variables.
+config: {}
+
+# Extra environment variables, in Kubernetes format. Order matters for $(VAR) references.
+env: []
+
+# Whole ConfigMaps or Secrets to load, in Kubernetes format.
+envFrom: []
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi
+
+probes:
+  startup:
+    path: /healthz
+    periodSeconds: 5
+    failureThreshold: 30
+  liveness:
+    path: /healthz
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    path: /readyz
+    periodSeconds: 5
+    failureThreshold: 3
+
+terminationGracePeriodSeconds: 35
+
+podAnnotations: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+serviceAccount:
+  create: false
+  name: ""
+  annotations: {}
+  automountToken: false
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts: []
+  # - host: app.lab.internal
+  #   paths:
+  #     - path: /
+  #       pathType: Prefix
+  tls: []
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
