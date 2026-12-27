@@ -4,11 +4,18 @@ import lab.platform.docker.DockerfileResolver
 import lab.platform.docker.ImageBuilder
 import lab.platform.registry.RegistryClient
 import lab.platform.release.ReleaseMetadata
+import lab.platform.helm.HelmPublisher
 
 def call(Map config = [:]) {
 
     config = [
-        registryUrl: 'registry.lab.internal:5000'
+        registryUrl: 'registry.lab.internal:5000',
+        deployWindowStart: '22:00',
+        deployWindowEnd: '04:00',
+        deployTimezone: 'Asia/Jakarta',
+
+        forceDeploy: false,
+        forceDeployReason: ''
     ] + config
 
     node('docker-lab') {
@@ -66,6 +73,11 @@ def call(Map config = [:]) {
                 stage('Push Image') {
 
                     ImageBuilder.push(this, image)
+                }
+
+                stage('Publish Helm Chart') {
+
+                    HelmPublisher.publish(this, config)
                 }
 
                 stage('Release Metadata') {

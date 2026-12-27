@@ -13,7 +13,9 @@ class ConfigValidator implements Serializable {
             'gitCredentialsId',
             'registryCredentialsId',
             'imageTag',
-            'dockerfile'
+            'dockerfile',
+            'helmTag',
+            'helmPath'  
         ]
 
         requiredFields.each { field ->
@@ -53,6 +55,12 @@ class ConfigValidator implements Serializable {
 
         if (!(config.imageTag ==~ /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$/)) {
             steps.error("Invalid image tag")
+        }
+
+        if (!(config.helmTag ==~ /^[0-9]+\.[0-9]+\.[0-9]+$/)) {
+            steps.error(
+                "Invalid helmTag: ${config.helmTag}. Expected format: 1.0.0"
+            )
         }
 
         steps.echo('Configuration validation passed')

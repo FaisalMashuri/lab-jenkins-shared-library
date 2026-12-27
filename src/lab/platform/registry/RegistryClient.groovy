@@ -6,6 +6,7 @@ class RegistryClient implements Serializable {
 
         steps.withEnv([
             "DOCKER_CONFIG=${dockerConfig}",
+            "HELM_REGISTRY_CONFIG=${dockerConfig}/helm-config.json",
             "REGISTRY=${config.registryUrl}"
         ]) {
             try {
@@ -19,17 +20,22 @@ class RegistryClient implements Serializable {
                 ]) {
 
                     steps.sh '''
-                        set +x
-                        set -eu
+    set +x
+    set -eu
 
-                        umask 077
-                        mkdir -p "$DOCKER_CONFIG"
+    umask 077
+    mkdir -p "$DOCKER_CONFIG"
 
-                        printf '%s' "$REGISTRY_PASSWORD" |
-                            docker login "$REGISTRY" \
-                                --username "$REGISTRY_USERNAME" \
-                                --password-stdin
-                    '''
+    printf '%s' "$REGISTRY_PASSWORD" |
+        docker login "$REGISTRY" \
+            --username "$REGISTRY_USERNAME" \
+            --password-stdin
+
+    printf '%s' "$REGISTRY_PASSWORD" |
+        helm registry login "$REGISTRY" \
+            --username "$REGISTRY_USERNAME" \
+            --password-stdin
+'''
                 }
 
                 body()
@@ -37,11 +43,13 @@ class RegistryClient implements Serializable {
             } finally {
 
                 steps.sh '''
-                    set +x
+        set +x
 
-                    docker logout "$REGISTRY" || true
-                    rm -rf -- "$DOCKER_CONFIG"
-                '''
+        helm registry logout "$REGISTRY" || true
+        docker logout "$REGISTRY" || true
+
+        rm -rf -- "$DOCKER_CONFIG"
+    '''
             }
         }
     }
